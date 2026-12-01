@@ -40,6 +40,7 @@ let editingClassGroupId = null;
 let draftGroupClassIds = [];
 let currentEvaluationId = null;
 let isRetake = false;
+let hasUnsavedEvaluationChanges = false;
 
 let timerSeconds = 0;
 let timerInterval = null;
@@ -54,6 +55,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     setupAssignmentEvents();
     setupStudentEvents();
     setupExportEvents();
+    setupUnsavedGuard();
 
     try {
         await loadFromFirebase();
@@ -66,6 +68,27 @@ document.addEventListener("DOMContentLoaded", async () => {
         renderAll();
     }
 });
+
+function setEvaluationDirty(dirty) {
+    hasUnsavedEvaluationChanges = Boolean(dirty);
+    const badge = document.getElementById("unsavedIndicator");
+    if (badge) {
+        badge.classList.toggle("hidden", !hasUnsavedEvaluationChanges);
+    }
+}
+
+function confirmDiscardUnsavedEvaluation() {
+    if (!hasUnsavedEvaluationChanges) return true;
+    return confirm("Je hebt niet-opgeslagen wijzigingen in deze evaluatie. Wil je doorgaan zonder op te slaan?");
+}
+
+function setupUnsavedGuard() {
+    window.addEventListener("beforeunload", (e) => {
+        if (!hasUnsavedEvaluationChanges) return;
+        e.preventDefault();
+        e.returnValue = "";
+    });
+}
 
 async function loadFromFirebase() {
     const collections = ["assignments", "classes", "class_groups", "students", "evaluations"];
@@ -118,6 +141,15 @@ function isGroupSelection(selectionId) {
     return state.class_groups.some(g => g.id === selectionId);
 }
 
+function getOrderedClassIdsForSelection(selectionId) {
+    if (!selectionId) return [];
+    const group = state.class_groups.find(g => g.id === selectionId);
+    if (group) {
+        return (group.class_ids || []).filter(cid => state.classes.some(c => c.id === cid));
+    }
+    return state.classes.some(c => c.id === selectionId) ? [selectionId] : [];
+}
+
 function getStudentsForSelection(selectionId) {
     if (!selectionId) return [];
     const group = state.class_groups.find(g => g.id === selectionId);
@@ -155,6 +187,12 @@ function getContrastTextColor(hex) {
 function setupNavigation() {
     document.querySelectorAll(".nav-button").forEach((button) => {
         button.addEventListener("click", () => {
+            const currentActive = document.querySelector(".nav-button.active");
+            if (currentActive?.dataset.page === "evaluations" && button.dataset.page !== "evaluations") {
+                if (!confirmDiscardUnsavedEvaluation()) return;
+                setEvaluationDirty(false);
+            }
+
             document.querySelectorAll(".nav-button").forEach(btn => btn.classList.remove("active"));
             document.querySelectorAll(".page").forEach(page => page.classList.remove("active-page"));
             button.classList.add("active");
@@ -166,19 +204,29 @@ function setupNavigation() {
 
 function setupEvaluationEvents() {
     document.getElementById("evaluationAssignment")?.addEventListener("change", (e) => {
+        if (!confirmDiscardUnsavedEvaluation()) {
+            e.target.value = selectedAssignmentId || "";
+            return;
+        }
         selectedAssignmentId = e.target.value || null;
         currentEvaluationId = null;
         isRetake = false;
+        setEvaluationDirty(false);
         resetTimer();
         renderEvaluationStudents();
         renderEvaluationForm();
     });
 
     document.getElementById("evaluationClass")?.addEventListener("change", (e) => {
+        if (!confirmDiscardUnsavedEvaluation()) {
+            e.target.value = selectedClassId || "";
+            return;
+        }
         selectedClassId = e.target.value || null;
         selectedStudentId = null;
         currentEvaluationId = null;
         isRetake = false;
+        setEvaluationDirty(false);
         resetTimer();
         renderEvaluationStudents();
         renderEvaluationForm();
@@ -212,6 +260,27 @@ function setupEvaluationEvents() {
 function setupExportEvents() {
     document.getElementById("bulkExportBtn")?.addEventListener("click", executeBulkExport);
     document.getElementById("bulkExportAssignment")?.addEventListener("change", updateBulkExportOptions);
+    document.getElementById("bulkExportSourceType")?.addEventListener("change", toggleBulkExportSource);
+    document.getElementById("bulkSelectAllClasses")?.addEventListener("click", () => {
+        document.querySelectorAll(".bulk-class-checkbox").forEach(cb => { cb.checked = true; });
+    });
+    document.getElementById("bulkDeselectAllClasses")?.addEventListener("click", () => {
+        document.querySelectorAll(".bulk-class-checkbox").forEach(cb => { cb.checked = false; });
+    });
+}
+
+function toggleBulkExportSource() {
+    const sourceType = document.getElementById("bulkExportSourceType")?.value || "classes";
+    const classesWrapper = document.getElementById("bulkExportClassesWrapper");
+    const groupWrapper = document.getElementById("bulkExportGroupWrapper");
+
+    if (sourceType === "group") {
+        classesWrapper?.classList.add("hidden");
+        groupWrapper?.classList.remove("hidden");
+    } else {
+        classesWrapper?.classList.remove("hidden");
+        groupWrapper?.classList.add("hidden");
+    }
 }
 
 function renderEvaluationSelectors() {
@@ -258,24 +327,51 @@ function renderBulkExportSelectors() {
     const assignSelect = document.getElementById("bulkExportAssignment");
     const catSelect = document.getElementById("bulkExportCategory");
     const classContainer = document.getElementById("bulkExportClassesList");
+    const groupSelect = document.getElementById("bulkExportGroup");
 
     if (!assignSelect || !catSelect || !classContainer) return;
+
+    const prevAssign = assignSelect.value;
+    const prevCat = catSelect.value;
+    const prevGroup = groupSelect?.value || "";
+    const prevCheckedIds = Array.from(document.querySelectorAll(".bulk-class-checkbox")).map(cb => ({ id: cb.value, checked: cb.checked }));
 
     const sortedAssignments = [...state.assignments].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
     assignSelect.innerHTML = `<option value="">Kies een opdracht...</option>` +
         sortedAssignments.map(a => `<option value="${escapeHtml(a.id)}">${escapeHtml(a.title)} ${a.category ? `(${escapeHtml(a.category)})` : ''}</option>`).join("");
+    if (prevAssign && sortedAssignments.some(a => a.id === prevAssign)) assignSelect.value = prevAssign;
 
     const categories = [...new Set(state.assignments.map(a => a.category).filter(Boolean))];
     catSelect.innerHTML = `<option value="">Alle categorieën</option>` +
         categories.map(cat => `<option value="${escapeHtml(cat)}">${escapeHtml(cat)}</option>`).join("");
+    if (prevCat && categories.includes(prevCat)) catSelect.value = prevCat;
 
     const sortedClasses = [...state.classes].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
-    classContainer.innerHTML = sortedClasses.map(c => `
-        <label class="bulk-class-label">
-            <input type="checkbox" class="bulk-class-checkbox" value="${escapeHtml(c.id)}" checked> 
-            <span>${escapeHtml(c.name)}</span> ${c.category ? `<span class="muted" style="font-size:11px;">(${escapeHtml(c.category)})</span>` : ''}
-        </label>
-    `).join("");
+    classContainer.innerHTML = sortedClasses.map(c => {
+        const prev = prevCheckedIds.find(item => item.id === c.id);
+        const isChecked = prev ? prev.checked : true;
+        return `
+            <label class="bulk-class-label">
+                <input type="checkbox" class="bulk-class-checkbox" value="${escapeHtml(c.id)}" ${isChecked ? "checked" : ""}> 
+                <span>${escapeHtml(c.name)}</span> ${c.category ? `<span class="muted" style="font-size:11px;">(${escapeHtml(c.category)})</span>` : ''}
+            </label>
+        `;
+    }).join("");
+
+    if (groupSelect) {
+        const sortedGroups = [...state.class_groups].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+        groupSelect.innerHTML = `<option value="">Kies een klasgroep...</option>` +
+            sortedGroups.map(g => {
+                const classNames = (g.class_ids || [])
+                    .map(cid => state.classes.find(c => c.id === cid)?.name)
+                    .filter(Boolean)
+                    .join(" + ");
+                return `<option value="${escapeHtml(g.id)}">${escapeHtml(g.name)}${classNames ? ` (${escapeHtml(classNames)})` : ""}</option>`;
+            }).join("");
+        if (prevGroup && sortedGroups.some(g => g.id === prevGroup)) groupSelect.value = prevGroup;
+    }
+
+    toggleBulkExportSource();
 }
 
 function updateBulkExportOptions() {}
@@ -283,7 +379,7 @@ function updateBulkExportOptions() {}
 function executeBulkExport() {
     const assignmentId = document.getElementById("bulkExportAssignment")?.value;
     const exportMode = document.getElementById("bulkExportMode")?.value || "single";
-    const selectedClassIds = Array.from(document.querySelectorAll(".bulk-class-checkbox:checked")).map(cb => cb.value);
+    const sourceType = document.getElementById("bulkExportSourceType")?.value || "classes";
 
     if (!assignmentId) {
         showToast("Selecteer ten minste een opdracht.");
@@ -291,45 +387,108 @@ function executeBulkExport() {
     }
 
     const assignment = state.assignments.find(a => a.id === assignmentId);
+    if (!assignment) return;
 
-    if (exportMode === "class_files") {
-        let countFiles = 0;
-        selectedClassIds.forEach(classId => {
-            const cls = state.classes.find(c => c.id === classId);
-            const classStudents = state.students.filter(s => s.class_id === classId).sort(compareByLastName);
-            let classDoc = null;
-            let evaluatedInClass = 0;
+    let orderedClassIds = [];
+    let targetStudents = [];
 
-            classStudents.forEach(student => {
-                const evaluation = getLatestEvaluation(student.id, assignmentId);
-                if (!evaluation) return;
-                evaluatedInClass++;
-                if (!classDoc) {
-                    classDoc = buildStudentPdf(evaluation);
-                } else {
-                    classDoc.addPage();
-                    buildStudentPdf(evaluation, classDoc);
+    if (sourceType === "group") {
+        const groupId = document.getElementById("bulkExportGroup")?.value;
+        if (!groupId) {
+            showToast("Selecteer een klasgroep.");
+            return;
+        }
+        const group = state.class_groups.find(g => g.id === groupId);
+        orderedClassIds = getOrderedClassIdsForSelection(groupId);
+        if (!orderedClassIds.length) {
+            showToast("Deze klasgroep bevat geen gekoppelde klassen.");
+            return;
+        }
+        targetStudents = getStudentsForSelection(groupId);
+        if (!targetStudents.length) {
+            showToast("Geen leerlingen gevonden in deze klasgroep.");
+            return;
+        }
+
+        if (exportMode === "class_files") {
+            let countFiles = 0;
+            orderedClassIds.forEach(classId => {
+                const cls = state.classes.find(c => c.id === classId);
+                const classStudents = state.students.filter(s => s.class_id === classId).sort(compareByLastName);
+                let classDoc = null;
+                let evaluatedInClass = 0;
+
+                classStudents.forEach(student => {
+                    const evaluation = getLatestEvaluation(student.id, assignmentId);
+                    if (!evaluation) return;
+                    evaluatedInClass++;
+                    if (!classDoc) {
+                        classDoc = buildStudentPdf(evaluation);
+                    } else {
+                        classDoc.addPage();
+                        buildStudentPdf(evaluation, classDoc);
+                    }
+                });
+
+                if (classDoc && evaluatedInClass > 0) {
+                    classDoc.save(`Klas ${cls?.name || "Onbekend"} - ${assignment.title}.pdf`);
+                    countFiles++;
                 }
             });
 
-            if (classDoc && evaluatedInClass > 0) {
-                classDoc.save(`Klas ${cls?.name || "Onbekend"} - ${assignment.title}.pdf`);
-                countFiles++;
+            if (countFiles === 0) {
+                showToast("Geen ingevulde evaluaties gevonden in deze klasgroep.");
+            } else {
+                showToast(`${countFiles} klas-bestand(en) gedownload (${group?.name || "Klasgroep"}).`);
             }
-        });
-
-        if (countFiles === 0) {
-            showToast("Geen ingevulde evaluaties gevonden in de geselecteerde klassen.");
-        } else {
-            showToast(`${countFiles} klas-bestand(en) gedownload.`);
+            return;
         }
-        return;
-    }
+    } else {
+        orderedClassIds = Array.from(document.querySelectorAll(".bulk-class-checkbox:checked")).map(cb => cb.value);
+        if (!orderedClassIds.length) {
+            showToast("Selecteer ten minste één klas.");
+            return;
+        }
 
-    const targetStudents = state.students.filter(s => selectedClassIds.includes(s.class_id)).sort(compareByLastName);
-    if (!targetStudents.length) {
-        showToast("Geen leerlingen gevonden in de geselecteerde klassen.");
-        return;
+        if (exportMode === "class_files") {
+            let countFiles = 0;
+            orderedClassIds.forEach(classId => {
+                const cls = state.classes.find(c => c.id === classId);
+                const classStudents = state.students.filter(s => s.class_id === classId).sort(compareByLastName);
+                let classDoc = null;
+                let evaluatedInClass = 0;
+
+                classStudents.forEach(student => {
+                    const evaluation = getLatestEvaluation(student.id, assignmentId);
+                    if (!evaluation) return;
+                    evaluatedInClass++;
+                    if (!classDoc) {
+                        classDoc = buildStudentPdf(evaluation);
+                    } else {
+                        classDoc.addPage();
+                        buildStudentPdf(evaluation, classDoc);
+                    }
+                });
+
+                if (classDoc && evaluatedInClass > 0) {
+                    classDoc.save(`Klas ${cls?.name || "Onbekend"} - ${assignment.title}.pdf`);
+                    countFiles++;
+                }
+            });
+
+            if (countFiles === 0) {
+                showToast("Geen ingevulde evaluaties gevonden in de geselecteerde klassen.");
+            } else {
+                showToast(`${countFiles} klas-bestand(en) gedownload.`);
+            }
+            return;
+        }
+
+        targetStudents = state.students.filter(s => orderedClassIds.includes(s.class_id)).sort(compareByLastName);
+        if (!targetStudents.length) {
+            showToast("Geen leerlingen gevonden in de geselecteerde klassen.");
+            return;
+        }
     }
 
     let masterDoc = null;
@@ -361,7 +520,9 @@ function executeBulkExport() {
     }
 
     if (exportMode === "single" && masterDoc) {
-        masterDoc.save(`Export - ${assignment.title}.pdf`);
+        const groupObj = sourceType === "group" ? state.class_groups.find(g => g.id === document.getElementById("bulkExportGroup")?.value) : null;
+        const suffix = groupObj ? ` - ${groupObj.name}` : "";
+        masterDoc.save(`Export${suffix} - ${assignment.title}.pdf`);
     }
 
     showToast(`Bulk export voltooid (${exportedCount} bestand(en)).`);
@@ -432,6 +593,34 @@ function updateClassProgressAndNavigation() {
     }
 }
 
+function selectStudentForEvaluation(studentId, skipConfirm = false) {
+    if (!skipConfirm && studentId !== selectedStudentId) {
+        if (!confirmDiscardUnsavedEvaluation()) return;
+    }
+
+    selectedStudentId = studentId;
+    const student = state.students.find(s => s.id === selectedStudentId);
+    if (student && student.class_id && !isGroupSelection(selectedClassId)) {
+        selectedClassId = student.class_id;
+        const classSelect = document.getElementById("evaluationClass");
+        if (classSelect) classSelect.value = selectedClassId;
+    }
+    currentEvaluationId = null;
+    isRetake = false;
+    setEvaluationDirty(false);
+    
+    const latest = getLatestEvaluation(selectedStudentId, selectedAssignmentId);
+    if (latest && latest.timer_seconds !== undefined) {
+        timerSeconds = latest.timer_seconds;
+    } else {
+        resetTimer();
+    }
+    updateTimerDisplay();
+
+    renderEvaluationStudents();
+    renderEvaluationForm();
+}
+
 function renderEvaluationStudents() {
     const container = document.getElementById("studentList");
     if (!container) return;
@@ -480,26 +669,7 @@ function renderEvaluationStudents() {
 
     container.querySelectorAll(".student-item").forEach(btn => {
         btn.addEventListener("click", () => {
-            selectedStudentId = btn.dataset.studentId;
-            const student = state.students.find(s => s.id === selectedStudentId);
-            if (student && student.class_id && !isGroupSelection(selectedClassId)) {
-                selectedClassId = student.class_id;
-                const classSelect = document.getElementById("evaluationClass");
-                if (classSelect) classSelect.value = selectedClassId;
-            }
-            currentEvaluationId = null;
-            isRetake = false;
-            
-            const latest = getLatestEvaluation(selectedStudentId, selectedAssignmentId);
-            if (latest && latest.timer_seconds !== undefined) {
-                timerSeconds = latest.timer_seconds;
-            } else {
-                resetTimer();
-            }
-            updateTimerDisplay();
-
-            renderEvaluationStudents();
-            renderEvaluationForm();
+            selectStudentForEvaluation(btn.dataset.studentId, false);
         });
     });
 
@@ -522,6 +692,7 @@ function renderEvaluationForm() {
         if (meta) meta.textContent = "Kies een opdracht, klas en leerling.";
         if (totalScoreEl) totalScoreEl.textContent = "—";
         container.innerHTML = `<div class="empty-state"><div class="empty-icon">✓</div><h3>Start een evaluatie</h3><p>Kies links een opdracht, klas en leerling.</p></div>`;
+        setEvaluationDirty(false);
         renderHistory();
         updateClassProgressAndNavigation();
         return;
@@ -712,6 +883,7 @@ function renderForm(assignment, evaluation) {
             }
             applyLevelCardColors(container);
             updateTotalScore();
+            setEvaluationDirty(true);
         });
     });
 
@@ -735,16 +907,29 @@ function renderForm(assignment, evaluation) {
             }
 
             updateTotalScore();
+            setEvaluationDirty(true);
+        });
+    });
+
+    container.querySelectorAll(".parameter-explanation-textarea").forEach(textarea => {
+        textarea.addEventListener("input", () => {
+            setEvaluationDirty(true);
         });
     });
 
     document.getElementById("penaltyInput")?.addEventListener("input", () => {
         updateTotalScore();
+        setEvaluationDirty(true);
+    });
+
+    document.getElementById("feedbackText")?.addEventListener("input", () => {
+        setEvaluationDirty(true);
     });
 
     container.querySelectorAll(".comment-chip").forEach(button => {
         button.addEventListener("click", () => {
             button.classList.toggle("active");
+            setEvaluationDirty(true);
             const textarea = document.getElementById("feedbackText");
             if (!textarea) return;
 
@@ -914,16 +1099,14 @@ async function saveEvaluation(advanceToNext = false) {
         }
 
         isRetake = false;
+        setEvaluationDirty(false);
         renderEvaluationStudents();
 
         if (advanceToNext) {
             if (nextStudentId) {
-                const nextBtn = document.querySelector(`.student-item[data-student-id="${nextStudentId}"]`);
-                if (nextBtn) {
-                    nextBtn.click();
-                    showToast("Evaluatie opgeslagen. Volgende leerling geopend.");
-                    return;
-                }
+                selectStudentForEvaluation(nextStudentId, true);
+                showToast("Evaluatie opgeslagen. Volgende leerling geopend.");
+                return;
             }
             renderEvaluationForm();
             showToast("Evaluatie opgeslagen. Dit was de laatste leerling in de lijst.");
@@ -942,8 +1125,10 @@ function startRetake() {
         showToast("Selecteer eerst een leerling.");
         return;
     }
+    if (!confirmDiscardUnsavedEvaluation()) return;
     isRetake = true;
     currentEvaluationId = null;
+    setEvaluationDirty(false);
     resetTimer();
     renderEvaluationForm();
     showToast("Nieuwe herkansing gestart.");
@@ -1021,8 +1206,10 @@ function renderHistory() {
 
     container.querySelectorAll("[data-history-edit]").forEach(button => {
         button.addEventListener("click", () => {
+            if (!confirmDiscardUnsavedEvaluation()) return;
             currentEvaluationId = button.dataset.historyEdit;
             isRetake = false;
+            setEvaluationDirty(false);
             const evalObj = state.evaluations.find(e => e.id === currentEvaluationId);
             if (evalObj && evalObj.timer_seconds !== undefined) {
                 timerSeconds = evalObj.timer_seconds;
@@ -1038,7 +1225,10 @@ function renderHistory() {
             try {
                 await dbDelete("evaluations", button.dataset.historyDelete);
                 state.evaluations = state.evaluations.filter(item => item.id !== button.dataset.historyDelete);
-                if (currentEvaluationId === button.dataset.historyDelete) currentEvaluationId = null;
+                if (currentEvaluationId === button.dataset.historyDelete) {
+                    currentEvaluationId = null;
+                    setEvaluationDirty(false);
+                }
                 renderEvaluationStudents();
                 renderEvaluationForm();
                 showToast("Evaluatie verwijderd.");
@@ -1465,8 +1655,29 @@ function setupStudentEvents() {
     document.getElementById("deleteClassGroup")?.addEventListener("click", deleteClassGroup);
 
     document.getElementById("addStudent")?.addEventListener("click", addStudent);
+    document.getElementById("newStudentName")?.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+            e.preventDefault();
+            addStudent();
+        }
+    });
+
+    document.getElementById("openBulkImport")?.addEventListener("click", openBulkImportModal);
+    document.getElementById("closeBulkImport")?.addEventListener("click", closeBulkImportModal);
+    document.getElementById("cancelBulkImport")?.addEventListener("click", closeBulkImportModal);
+    document.getElementById("bulkImportBackdrop")?.addEventListener("click", closeBulkImportModal);
+    document.getElementById("bulkImportTextarea")?.addEventListener("input", updateBulkImportPreview);
+    document.getElementById("confirmBulkImport")?.addEventListener("click", confirmBulkImport);
+
     document.getElementById("editClass")?.addEventListener("click", editClass);
     document.getElementById("deleteClass")?.addEventListener("click", deleteClass);
+    document.getElementById("saveStudentName")?.addEventListener("click", saveStudentName);
+    document.getElementById("studentNameEdit")?.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+            e.preventDefault();
+            saveStudentName();
+        }
+    });
     document.getElementById("saveStudentClass")?.addEventListener("click", saveStudentClass);
     document.getElementById("closeStudentDetail")?.addEventListener("click", () => {
         document.getElementById("studentDetail")?.classList.add("hidden");
@@ -1483,6 +1694,98 @@ function setupStudentEvents() {
             renderClassContent();
         });
     });
+}
+
+function parseBulkStudentNames(rawText, classId) {
+    const existingNames = new Set(
+        state.students
+            .filter(s => s.class_id === classId)
+            .map(s => s.name.trim().toLowerCase())
+    );
+    const seenInPaste = new Set();
+    const validNames = [];
+
+    (rawText || "").split(/\r?\n/).forEach(line => {
+        const cleaned = line.replace(/\s+/g, " ").trim();
+        if (!cleaned) return;
+        const lower = cleaned.toLowerCase();
+        if (existingNames.has(lower) || seenInPaste.has(lower)) return;
+        seenInPaste.add(lower);
+        validNames.push(cleaned);
+    });
+
+    return validNames;
+}
+
+function openBulkImportModal() {
+    if (!selectedClassId || isGroupSelection(selectedClassId)) {
+        showToast("Selecteer eerst een klas.");
+        return;
+    }
+    const modal = document.getElementById("bulkImportModal");
+    const textarea = document.getElementById("bulkImportTextarea");
+    if (!modal || !textarea) return;
+
+    textarea.value = "";
+    updateBulkImportPreview();
+    modal.classList.remove("hidden");
+    setTimeout(() => textarea.focus(), 0);
+}
+
+function closeBulkImportModal() {
+    document.getElementById("bulkImportModal")?.classList.add("hidden");
+}
+
+function updateBulkImportPreview() {
+    const textarea = document.getElementById("bulkImportTextarea");
+    const preview = document.getElementById("bulkImportPreviewCount");
+    if (!textarea || !preview || !selectedClassId) return;
+
+    const names = parseBulkStudentNames(textarea.value, selectedClassId);
+    preview.textContent = `${names.length} nieuwe leerling${names.length === 1 ? "" : "en"} gedetecteerd`;
+}
+
+async function confirmBulkImport() {
+    if (!selectedClassId || isGroupSelection(selectedClassId)) {
+        showToast("Selecteer eerst een klas.");
+        return;
+    }
+    const textarea = document.getElementById("bulkImportTextarea");
+    const confirmBtn = document.getElementById("confirmBulkImport");
+    if (!textarea) return;
+
+    const namesToImport = parseBulkStudentNames(textarea.value, selectedClassId);
+    if (!namesToImport.length) {
+        showToast("Geen nieuwe namen gevonden om te importeren.");
+        return;
+    }
+
+    if (confirmBtn) confirmBtn.disabled = true;
+
+    try {
+        const now = new Date().toISOString();
+        const createdStudents = await Promise.all(
+            namesToImport.map(name => {
+                const student = {
+                    id: createId("student_"),
+                    name,
+                    class_id: selectedClassId,
+                    created_at: now
+                };
+                return dbInsert("students", student);
+            })
+        );
+
+        state.students.push(...createdStudents);
+        closeBulkImportModal();
+        renderAll();
+        showToast(`${createdStudents.length} leerling${createdStudents.length === 1 ? "" : "en"} geïmporteerd.`);
+    } catch (error) {
+        console.error(error);
+        showToast("Importeren mislukt.");
+    } finally {
+        if (confirmBtn) confirmBtn.disabled = false;
+    }
 }
 
 async function createClass() {
@@ -1791,7 +2094,7 @@ function renderStudentsTable(students) {
     const container = document.getElementById("studentsTable");
     if (!container) return;
     if (!students.length) {
-        container.innerHTML = `<div class="empty-state small">Voeg een leerling toe.</div>`;
+        container.innerHTML = `<div class="empty-state small">Voeg een leerling toe of gebruik bulk importeren.</div>`;
         return;
     }
     const sorted = [...students].sort(compareByLastName);
@@ -1807,8 +2110,9 @@ function renderStudentsTable(students) {
                             <td>${evals}</td>
                             <td>
                                 <div class="table-actions">
-                                    <button class="table-action" data-student-detail="${escapeHtml(student.id)}">Bekijken</button>
-                                    <button class="table-action" data-delete-student="${escapeHtml(student.id)}">Verwijderen</button>
+                                    <button type="button" class="table-action" data-edit-student="${escapeHtml(student.id)}">Bewerken</button>
+                                    <button type="button" class="table-action" data-student-detail="${escapeHtml(student.id)}">Bekijken</button>
+                                    <button type="button" class="table-action" data-delete-student="${escapeHtml(student.id)}">Verwijderen</button>
                                 </div>
                             </td>
                         </tr>
@@ -1818,14 +2122,21 @@ function renderStudentsTable(students) {
         </table>
     `;
 
+    container.querySelectorAll("[data-edit-student]").forEach(btn => {
+        btn.addEventListener("click", () => openStudentDetail(btn.dataset.editStudent, true));
+    });
     container.querySelectorAll("[data-student-detail]").forEach(btn => {
-        btn.addEventListener("click", () => openStudentDetail(btn.dataset.studentDetail));
+        btn.addEventListener("click", () => openStudentDetail(btn.dataset.studentDetail, false));
     });
     container.querySelectorAll("[data-delete-student]").forEach(btn => {
         btn.addEventListener("click", async () => {
             if (!confirm("Leerling verwijderen?")) return;
             await dbDelete("students", btn.dataset.deleteStudent);
             state.students = state.students.filter(s => s.id !== btn.dataset.deleteStudent);
+            if (selectedStudentId === btn.dataset.deleteStudent) {
+                selectedStudentId = null;
+                setEvaluationDirty(false);
+            }
             renderAll();
             showToast("Leerling verwijderd.");
         });
@@ -2017,7 +2328,7 @@ async function deleteClass() {
     showToast("Klas verwijderd.");
 }
 
-function openStudentDetail(studentId) {
+function openStudentDetail(studentId, focusName = false) {
     selectedDetailStudentId = studentId;
     const student = state.students.find(item => item.id === studentId);
     if (!student) return;
@@ -2027,6 +2338,17 @@ function openStudentDetail(studentId) {
     panel.classList.remove("hidden");
     document.getElementById("studentDetailName").textContent = student.name;
 
+    const nameInput = document.getElementById("studentNameEdit");
+    if (nameInput) {
+        nameInput.value = student.name;
+        if (focusName) {
+            setTimeout(() => {
+                nameInput.focus();
+                nameInput.select();
+            }, 0);
+        }
+    }
+
     const select = document.getElementById("studentClassChange");
     if (select) {
         const sorted = [...state.classes].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
@@ -2035,6 +2357,36 @@ function openStudentDetail(studentId) {
     }
 
     renderStudentEvaluationHistory();
+}
+
+async function saveStudentName() {
+    const input = document.getElementById("studentNameEdit");
+    if (!input || !selectedDetailStudentId) return;
+
+    const newName = input.value.trim();
+    if (!newName) {
+        showToast("Vul een geldige naam in.");
+        return;
+    }
+
+    const student = state.students.find(s => s.id === selectedDetailStudentId);
+    if (!student) return;
+
+    if (student.name === newName) {
+        showToast("Naam is ongewijzigd.");
+        return;
+    }
+
+    try {
+        await dbUpdate("students", selectedDetailStudentId, { name: newName });
+        student.name = newName;
+        document.getElementById("studentDetailName").textContent = newName;
+        renderAll();
+        showToast("Naam van leerling aangepast.");
+    } catch (error) {
+        console.error(error);
+        showToast("Kon naam niet aanpassen.");
+    }
 }
 
 function renderStudentEvaluationHistory() {
@@ -2102,6 +2454,11 @@ function exportSelectedStudent() {
         showToast("Selecteer eerst een opdracht en leerling.");
         return;
     }
+    if (hasUnsavedEvaluationChanges) {
+        if (!confirm("Er zijn nog niet-opgeslagen wijzigingen. De PDF wordt gegenereerd op basis van de laatst opgeslagen versie. Toch doorgaan?")) {
+            return;
+        }
+    }
     const evaluation = getLatestEvaluation(selectedStudentId, selectedAssignmentId);
     if (!evaluation) {
         showToast("Geen evaluatie gevonden om te exporteren.");
@@ -2119,6 +2476,11 @@ function exportSelectedClass() {
     if (!selectedClassId || !selectedAssignmentId) {
         showToast("Selecteer eerst een klas en een opdracht.");
         return;
+    }
+    if (hasUnsavedEvaluationChanges) {
+        if (!confirm("Er zijn nog niet-opgeslagen wijzigingen. De PDF wordt gegenereerd op basis van de laatst opgeslagen versies. Toch doorgaan?")) {
+            return;
+        }
     }
     const classStudents = getStudentsForSelection(selectedClassId);
     const group = state.class_groups.find(g => g.id === selectedClassId);

@@ -83,6 +83,7 @@
                             </div>
                         </div>
                         <div class="evaluation-actions">
+                            <span id="unsavedIndicator" class="unsaved-badge hidden">Niet opgeslagen</span>
                             <div class="timer-container">
                                 <div class="timer-display-box">
                                     <div class="timer-label">TIMER</div>
@@ -240,6 +241,7 @@
                         <div class="student-add">
                             <input type="text" id="newStudentName" placeholder="Volledige naam leerling...">
                             <button type="button" id="addStudent" class="primary-button">Toevoegen</button>
+                            <button type="button" id="openBulkImport" class="secondary-button">Bulk importeren</button>
                         </div>
 
                         <div class="class-tabs">
@@ -325,8 +327,30 @@
                     </div>
 
                     <div>
-                        <label>Selecteer klassen</label>
+                        <label for="bulkExportSourceType">Bron selecteren</label>
+                        <select id="bulkExportSourceType">
+                            <option value="classes">Klassen selecteren</option>
+                            <option value="group">Klasgroep selecteren</option>
+                        </select>
+                    </div>
+
+                    <div id="bulkExportClassesWrapper">
+                        <div class="bulk-selection-header">
+                            <label style="margin: 0;">Selecteer klassen</label>
+                            <div class="bulk-quick-actions">
+                                <button type="button" id="bulkSelectAllClasses" class="bulk-link-btn">Alles</button>
+                                <span>·</span>
+                                <button type="button" id="bulkDeselectAllClasses" class="bulk-link-btn">Geen</button>
+                            </div>
+                        </div>
                         <div id="bulkExportClassesList" class="bulk-classes-container"></div>
+                    </div>
+
+                    <div id="bulkExportGroupWrapper" class="hidden">
+                        <label for="bulkExportGroup">Selecteer klasgroep</label>
+                        <select id="bulkExportGroup">
+                            <option value="">Kies een klasgroep...</option>
+                        </select>
                     </div>
 
                     <div>
@@ -346,18 +370,52 @@
         </section>
     </main>
 
+    <!-- BULK IMPORT LEERLINGEN MODAL -->
+    <div id="bulkImportModal" class="modal hidden">
+        <div class="modal-backdrop" id="bulkImportBackdrop"></div>
+        <div class="modal-window">
+            <div class="modal-header">
+                <h2>Leerlingen in bulk importeren</h2>
+                <button type="button" id="closeBulkImport" class="modal-close">×</button>
+            </div>
+            <div id="modalBody">
+                <p class="muted" style="margin-top: 0; font-size: 12px; line-height: 1.5;">
+                    Plak hieronder een lijst met namen (één naam per regel), bijvoorbeeld rechtstreeks uit Smartschool of Excel. Lege regels en dubbele namen in deze klas worden automatisch overgeslagen.
+                </p>
+                <label for="bulkImportTextarea">Namenlijst (één leerling per regel)</label>
+                <textarea id="bulkImportTextarea" placeholder="Jan Janssens&#10;Marie Peeters&#10;Lucas De Vries"></textarea>
+                <div id="bulkImportPreviewCount" class="muted" style="font-size: 11px; margin-top: 8px; font-weight: 700;">
+                    0 nieuwe leerlingen gedetecteerd
+                </div>
+                <div class="modal-actions">
+                    <button type="button" id="cancelBulkImport" class="secondary-button">Annuleren</button>
+                    <button type="button" id="confirmBulkImport" class="primary-button">Leerlingen toevoegen</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- LEERLING DETAIL MODAL -->
     <div id="studentDetail" class="card hidden student-detail" style="position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(600px, calc(100vw - 30px)); max-height: 90vh; overflow-y: auto; z-index: 1000;">
-        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 15px; margin-bottom: 15px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 15px; margin-bottom: 18px;">
             <h2 id="studentDetailName">Leerling Details</h2>
             <button type="button" id="closeStudentDetail" class="secondary-button" style="padding: 5px 10px;">✕</button>
         </div>
 
+        <div class="student-name-edit">
+            <label for="studentNameEdit">Naam van leerling</label>
+            <div class="student-inline-row">
+                <input type="text" id="studentNameEdit" placeholder="Voornaam Achternaam">
+                <button type="button" id="saveStudentName" class="primary-button">Naam opslaan</button>
+            </div>
+        </div>
+
         <div class="student-class-change">
-            <label>Verplaats naar andere klas:
+            <label for="studentClassChange">Verplaats naar andere klas</label>
+            <div class="student-inline-row">
                 <select id="studentClassChange"></select>
-            </label>
-            <button type="button" id="saveStudentClass" class="secondary-button">Opslaan</button>
+                <button type="button" id="saveStudentClass" class="secondary-button">Klas opslaan</button>
+            </div>
         </div>
 
         <h3>Evaluatiegeschiedenis</h3>

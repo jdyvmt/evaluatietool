@@ -527,6 +527,17 @@ textarea {
     gap: 10px;
 }
 
+.unsaved-badge {
+    background: #fff4e5;
+    border: 1px solid #f5d09b;
+    color: var(--warning);
+    padding: 6px 10px;
+    border-radius: 8px;
+    font-size: 11px;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
 .timer-container {
     display: flex;
     align-items: center;
@@ -1298,6 +1309,10 @@ textarea {
     flex: 1;
 }
 
+.student-add button {
+    white-space: nowrap;
+}
+
 .class-statistics {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -1459,20 +1474,28 @@ textarea {
     padding: 28px;
 }
 
+.student-name-edit {
+    margin-bottom: 18px;
+}
+
 .student-class-change {
+    margin: 0 0 26px;
+}
+
+.student-inline-row {
     display: flex;
     gap: 8px;
-    margin: 25px 0 30px;
-    align-items: flex-end;
+    align-items: center;
 }
 
-.student-class-change label {
+.student-inline-row input,
+.student-inline-row select {
     flex: 1;
-    margin: 0;
+    max-width: none;
 }
 
-.student-class-change select {
-    max-width: 280px;
+.student-inline-row button {
+    white-space: nowrap;
 }
 
 
@@ -1555,6 +1578,34 @@ textarea {
 .toast.show {
     opacity: 1;
     transform: translateY(0);
+}
+
+.bulk-selection-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 7px;
+}
+
+.bulk-quick-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--muted);
+}
+
+.bulk-link-btn {
+    border: none;
+    background: transparent;
+    color: var(--accent);
+    font-size: 11px;
+    font-weight: 700;
+    padding: 0;
+}
+
+.bulk-link-btn:hover {
+    text-decoration: underline;
 }
 
 .bulk-classes-container {
@@ -1679,11 +1730,8 @@ textarea {
     .student-add {
         flex-direction: column;
     }
-    .student-class-change {
+    .student-inline-row {
         flex-direction: column;
         align-items: stretch;
-    }
-    .student-class-change select {
-        max-width: none;
     }
 }

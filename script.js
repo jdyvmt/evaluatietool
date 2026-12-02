@@ -1,4 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, doc, getDocs, setDoc, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -11,6 +12,8 @@ const firebaseConfig = {
 };
 
 const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const googleProvider = new GoogleAuthProvider();
 const db = getFirestore(app);
 
 const LEVEL_COLOR_OPTIONS = [
@@ -32,6 +35,9 @@ let state = {
     evaluations: []
 };
 
+let isInitialized = false;
+let dataLoadedForCurrentUser = false;
+
 let selectedAssignmentId = null;
 let selectedClassId = null;
 let selectedStudentId = null;
@@ -49,25 +55,105 @@ let timerRunning = false;
 let filterUnevaluated = false;
 let selectedDetailStudentId = null;
 
-document.addEventListener("DOMContentLoaded", async () => {
+document.addEventListener("DOMContentLoaded", () => {
+    setupAuthEvents();
     setupNavigation();
     setupEvaluationEvents();
     setupAssignmentEvents();
     setupStudentEvents();
     setupExportEvents();
     setupUnsavedGuard();
+    isInitialized = true;
 
-    try {
-        await loadFromFirebase();
-        setConnectionStatus(true);
-    } catch (error) {
-        console.error("Firebase kon niet worden geladen:", error);
-        setConnectionStatus(false);
-        showToast("Database kon niet worden geladen. Lokale modus.");
-    } finally {
-        renderAll();
-    }
+    onAuthStateChanged(auth, async (user) => {
+        const authGate = document.getElementById("authGate");
+        const appShell = document.getElementById("appShell");
+        const userLabel = document.getElementById("authUserLabel");
+        const logoutBtn = document.getElementById("googleLogoutBtn");
+
+        if (user) {
+            authGate?.classList.add("hidden");
+            appShell?.classList.remove("hidden");
+            if (userLabel) {
+                userLabel.textContent = user.displayName || "Ingelogd";
+                userLabel.classList.remove("hidden");
+            }
+            logoutBtn?.classList.remove("hidden");
+
+            if (!dataLoadedForCurrentUser) {
+                try {
+                    await loadFromFirebase();
+                    dataLoadedForCurrentUser = true;
+                    setConnectionStatus(true);
+                } catch (error) {
+                    console.error("Firebase kon niet worden geladen:", error);
+                    setConnectionStatus(false);
+                    showToast("Database kon niet worden geladen. Controleer je rechten of verbinding.");
+                } finally {
+                    renderAll();
+                }
+            } else {
+                renderAll();
+            }
+        } else {
+            dataLoadedForCurrentUser = false;
+            state = {
+                assignments: [],
+                classes: [],
+                class_groups: [],
+                students: [],
+                evaluations: []
+            };
+            setEvaluationDirty(false);
+            resetTimer();
+            appShell?.classList.add("hidden");
+            authGate?.classList.remove("hidden");
+            if (userLabel) {
+                userLabel.textContent = "";
+                userLabel.classList.add("hidden");
+            }
+            logoutBtn?.classList.add("hidden");
+            setConnectionStatus(false);
+        }
+    });
 });
+
+function setupAuthEvents() {
+    const loginBtn = document.getElementById("googleLoginBtn");
+    const logoutBtn = document.getElementById("googleLogoutBtn");
+    const errorEl = document.getElementById("authErrorMsg");
+
+    loginBtn?.addEventListener("click", async () => {
+        if (errorEl) {
+            errorEl.textContent = "";
+            errorEl.classList.add("hidden");
+        }
+        loginBtn.disabled = true;
+        try {
+            await signInWithPopup(auth, googleProvider);
+        } catch (error) {
+            console.error("Google login mislukt:", error);
+            if (errorEl) {
+                errorEl.textContent = "Inloggen met Google is niet gelukt. Probeer het opnieuw.";
+                errorEl.classList.remove("hidden");
+            }
+        } finally {
+            loginBtn.disabled = false;
+        }
+    });
+
+    logoutBtn?.addEventListener("click", async () => {
+        if (!confirmDiscardUnsavedEvaluation()) return;
+        setEvaluationDirty(false);
+        try {
+            await signOut(auth);
+            showToast("Je bent uitgelogd.");
+        } catch (error) {
+            console.error("Uitloggen mislukt:", error);
+            showToast("Uitloggen mislukt.");
+        }
+    });
+}
 
 function setEvaluationDirty(dirty) {
     hasUnsavedEvaluationChanges = Boolean(dirty);
@@ -110,7 +196,7 @@ function setConnectionStatus(online) {
         text.textContent = "Online database";
     } else {
         dot.classList.remove("online");
-        text.textContent = "Lokale modus";
+        text.textContent = "Niet verbonden";
     }
 }
 
@@ -2680,6 +2766,7 @@ function buildStudentPdf(evaluation, existingDoc = null) {
 }
 
 function renderAll() {
+    if (!isInitialized) return;
     renderAssignments();
     renderClasses();
     renderClassGroups();

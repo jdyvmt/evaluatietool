@@ -51,6 +51,82 @@ button {
 
 
 /* =========================================================
+   GOOGLE LOGIN GATE
+========================================================= */
+
+.auth-gate {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+}
+
+.auth-card {
+    width: min(440px, 100%);
+    padding: 36px 32px;
+    text-align: center;
+}
+
+.auth-brand-mark {
+    margin: 0 auto 18px;
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    font-size: 22px;
+}
+
+.auth-card h1 {
+    margin: 6px 0 10px;
+    font-size: 28px;
+    letter-spacing: -0.03em;
+}
+
+.auth-card p {
+    margin: 0 auto 24px;
+    line-height: 1.55;
+    font-size: 13px;
+}
+
+.google-login-btn {
+    width: 100%;
+    padding: 13px 18px;
+    font-size: 13px;
+}
+
+.auth-error {
+    margin-top: 14px !important;
+    margin-bottom: 0 !important;
+    color: var(--danger);
+    font-weight: 700;
+    font-size: 12px;
+}
+
+.topbar-right {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.auth-user-pill {
+    background: var(--surface-soft);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-size: 11px;
+    font-weight: 700;
+    padding: 6px 10px;
+    border-radius: 999px;
+    white-space: nowrap;
+}
+
+.auth-logout-btn {
+    padding: 8px 12px;
+    font-size: 11px;
+}
+
+
+/* =========================================================
    TOPBAR
 ========================================================= */
 
@@ -128,7 +204,6 @@ button {
 }
 
 .connection-status {
-    margin-left: auto;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -1691,6 +1766,10 @@ textarea {
     }
     .brand {
         min-width: auto;
+    }
+    .topbar-right {
+        margin-left: 0;
+        flex-wrap: wrap;
     }
     .main-nav {
         order: 3;

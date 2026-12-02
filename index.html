@@ -10,416 +10,439 @@
 </head>
 <body>
 
-    <!-- TOPBAR -->
-    <header class="topbar">
-        <div class="brand">
-            <div class="brand-mark">E</div>
-            <div>
-                <div class="brand-title">EVALUATIETOOL</div>
-                <div class="brand-subtitle">Secundair Onderwijs</div>
-            </div>
-        </div>
-
-        <nav class="main-nav">
-            <button class="nav-button active" data-page="evaluations">Evaluaties</button>
-            <button class="nav-button" data-page="assignments">Opdrachten</button>
-            <button class="nav-button" data-page="classes">Klassen</button>
-            <button class="nav-button" data-page="bulkExport">Bulk Export</button>
-        </nav>
-
-        <div class="connection-status">
-            <span id="connectionDot"></span>
-            <span id="connectionText">Lokale modus</span>
-        </div>
-    </header>
-
-    <main>
-        <!-- EVALUATIES -->
-        <section id="evaluations" class="page active-page">
-            <div class="evaluation-layout">
-                <div class="card selection-panel">
-                    <label for="evaluationAssignment">Opdracht</label>
-                    <select id="evaluationAssignment">
-                        <option value="">Kies een opdracht...</option>
-                    </select>
-
-                    <label for="evaluationClass">Klas of klasgroep</label>
-                    <select id="evaluationClass">
-                        <option value="">Kies een klas...</option>
-                    </select>
-
-                    <!-- Visuele voortgangspercentage per klas/klasgroep -->
-                    <div id="classProgressContainer" class="class-progress-box hidden">
-                        <div class="class-progress-info">
-                            <span id="classProgressLabel">Voortgang</span>
-                            <span id="classProgressText">0 / 0</span>
-                        </div>
-                        <div class="class-progress-bar-bg">
-                            <div id="classProgressBarFill" class="class-progress-bar-fill"></div>
-                        </div>
-                    </div>
-
-                    <div class="student-filter-row">
-                        <input type="text" id="studentSearch" placeholder="Zoek leerling...">
-                        <button type="button" id="filterUnevaluated" class="filter-button">Nog niet</button>
-                    </div>
-
-                    <div id="studentList" class="student-list">
-                        <div class="empty-state small">Kies een klas of zoek op naam.</div>
-                    </div>
-                </div>
-
-                <div class="card evaluation-main">
-                    <div class="evaluation-top">
-                        <div class="selected-student-header-group">
-                            <div class="student-nav-buttons">
-                                <button type="button" id="prevStudentBtn" class="student-nav-btn" title="Vorige leerling" disabled>▲</button>
-                                <button type="button" id="nextStudentBtn" class="student-nav-btn" title="Volgende leerling" disabled>▼</button>
-                            </div>
-                            <div class="selected-student">
-                                <span class="eyebrow">LEERLING</span>
-                                <h2 id="selectedStudentName">Geen leerling geselecteerd</h2>
-                                <p id="evaluationMeta" class="muted">Kies een opdracht, klas en leerling.</p>
-                            </div>
-                        </div>
-                        <div class="evaluation-actions">
-                            <span id="unsavedIndicator" class="unsaved-badge hidden">Niet opgeslagen</span>
-                            <div class="timer-container">
-                                <div class="timer-display-box">
-                                    <div class="timer-label">TIMER</div>
-                                    <div id="timerDisplay">00:00</div>
-                                </div>
-                                <div class="timer-controls">
-                                    <button type="button" id="timerToggle" class="timer-btn" title="Start / Pauze">▶</button>
-                                    <button type="button" id="timerReset" class="timer-btn" title="Reset">⟳</button>
-                                </div>
-                            </div>
-                            <div class="score-box">
-                                <div class="timer-label">TOTAALSCORE</div>
-                                <div id="totalScore">—</div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="history-section">
-                        <button type="button" id="toggleHistory" class="history-toggle">
-                            <span>Vorige evaluaties in deze categorie</span>
-                            <span>▼</span>
-                        </button>
-                        <div id="evaluationHistory" class="history-content hidden">
-                            <div class="empty-state small">Selecteer een leerling.</div>
-                        </div>
-                    </div>
-
-                    <div id="evaluationFormContainer">
-                        <div class="empty-state">
-                            <div class="empty-icon">✓</div>
-                            <h3>Start een evaluatie</h3>
-                            <p>Kies links een opdracht, klas en leerling om te beginnen met evalueren.</p>
-                        </div>
-                    </div>
-
-                    <div class="bottom-actions">
-                        <button type="button" id="retakeButton" class="secondary-button">Nieuwe herkansing</button>
-                        <button type="button" id="saveEvaluation" class="secondary-button">Evaluatie opslaan</button>
-                        <button type="button" id="saveAndNextEvaluation" class="primary-button">Opslaan en volgende leerling</button>
-                        <button type="button" id="exportStudent" class="secondary-button">Exporteer PDF</button>
-                        <button type="button" id="exportClass" class="secondary-button">Klas PDF</button>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- OPDRACHTEN -->
-        <section id="assignments" class="page">
-            <div class="assignment-layout">
-                <div class="card assignment-list">
-                    <button type="button" id="newAssignment" class="primary-button" style="width: 100%; margin-bottom: 15px;">+ Nieuwe opdracht</button>
-                    <div id="assignmentList"></div>
-                </div>
-
-                <div class="card assignment-editor">
-                    <div id="assignmentEditorEmpty" class="empty-state">
-                        <h3>Geen opdracht geselecteerd</h3>
-                        <p>Kies links een opdracht om te bewerken of maak een nieuwe aan.</p>
-                    </div>
-
-                    <div id="assignmentEditor" class="hidden">
-                        <div class="editor-header">
-                            <div>
-                                <span class="eyebrow">OPDRACHT BEWERKEN</span>
-                                <h2>Eigenschappen</h2>
-                            </div>
-                        </div>
-
-                        <div class="form-grid">
-                            <div class="field full">
-                                <label for="assignmentTitle">Titel van de opdracht</label>
-                                <input type="text" id="assignmentTitle" placeholder="Bijv. Mondelinge presentatie">
-                            </div>
-                            <div class="field full">
-                                <label for="assignmentCategory">Categorie (bijv. Schrijven, Spreken)</label>
-                                <input type="text" id="assignmentCategory" placeholder="Categorie...">
-                            </div>
-                        </div>
-
-                        <div class="builder-section">
-                            <div class="builder-heading">
-                                <div>
-                                    <h3>Snelcommentaren</h3>
-                                    <p class="builder-description">Voeg standaardfeedbackknoppen toe voor snelle invoer.</p>
-                                </div>
-                                <button type="button" id="addComment" class="secondary-button">+ Commentaar</button>
-                            </div>
-                            <div id="commentsBuilder"></div>
-                        </div>
-
-                        <div class="builder-section">
-                            <div class="builder-heading">
-                                <div>
-                                    <h3>Beoordelingscriteria</h3>
-                                    <p class="builder-description">Stel de parameters, bijbehorende niveaus en scorekleuren in.</p>
-                                </div>
-                                <button type="button" id="addParameter" class="secondary-button">+ Criterium</button>
-                            </div>
-                            <div id="parametersBuilder"></div>
-                        </div>
-
-                        <div class="editor-footer">
-                            <div style="display: flex; gap: 8px;">
-                                <button type="button" id="deleteAssignment" class="danger-button">Verwijderen</button>
-                                <button type="button" id="duplicateAssignment" class="secondary-button">Dupliceren</button>
-                                <button type="button" id="saveAssignment" class="primary-button">Opdracht opslaan</button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- KLASSEN & KLASGROEPEN -->
-        <section id="classes" class="page">
-            <div class="students-layout">
-                <div class="card class-list">
-                    <button type="button" id="newClass" class="primary-button" style="width: 100%; margin-bottom: 12px;">+ Nieuwe klas</button>
-                    <div id="classList"></div>
-
-                    <div class="sidebar-divider"></div>
-
-                    <div class="section-label" style="margin-bottom: 10px;">KLASGROEPEN</div>
-                    <button type="button" id="newClassGroup" class="secondary-button" style="width: 100%; margin-bottom: 12px;">+ Nieuwe klasgroep</button>
-                    <div id="classGroupList"></div>
-                </div>
-
-                <div class="card class-editor">
-                    <div id="classEmpty" class="empty-state">
-                        <h3>Geen klas of klasgroep geselecteerd</h3>
-                        <p>Kies links een klas om leerlingen te beheren of maak een klasgroep aan.</p>
-                    </div>
-
-                    <!-- BEHEER LOSSE KLAS -->
-                    <div id="classContent" class="hidden">
-                        <div class="editor-header">
-                            <div>
-                                <span class="eyebrow">KLASOVERZICHT</span>
-                                <h2 id="classTitle">Klasnaam</h2>
-                                <p><span id="classStudentCount">0</span> leerlingen ingeschreven</p>
-                            </div>
-                            <div class="editor-header-actions">
-                                <button type="button" id="editClass" class="secondary-button">Klas bewerken</button>
-                                <button type="button" id="deleteClass" class="danger-button">Klas verwijderen</button>
-                            </div>
-                        </div>
-
-                        <div class="form-grid" style="margin-top: 20px;">
-                            <div class="field full">
-                                <label for="classCategoryInput">Klas Categorie (bijv. 3de jaar, 4de jaar)</label>
-                                <input type="text" id="classCategoryInput" placeholder="Bijv. 3de jaar...">
-                            </div>
-                        </div>
-
-                        <div class="student-add">
-                            <input type="text" id="newStudentName" placeholder="Volledige naam leerling...">
-                            <button type="button" id="addStudent" class="primary-button">Toevoegen</button>
-                            <button type="button" id="openBulkImport" class="secondary-button">Bulk importeren</button>
-                        </div>
-
-                        <div class="class-tabs">
-                            <button type="button" class="class-tab active" data-tab-target="tabStudents">Leerlingen</button>
-                            <button type="button" class="class-tab" data-tab-target="tabScores">Puntenoverzicht</button>
-                        </div>
-
-                        <div id="tabStudents" class="class-tab-content">
-                            <div id="studentsTable"></div>
-                        </div>
-
-                        <div id="tabScores" class="class-tab-content hidden">
-                            <div style="display: flex; justify-content: flex-end; margin-bottom: 12px;">
-                                <button type="button" id="exportClassCsvBtn" class="secondary-button" style="font-size: 11px;">
-                                    📊 Exporteer naar Excel (.csv)
-                                </button>
-                            </div>
-                            <div id="classScoresContainer"></div>
-                        </div>
-                    </div>
-
-                    <!-- BEHEER KLASGROEP -->
-                    <div id="classGroupContent" class="hidden">
-                        <div class="editor-header">
-                            <div>
-                                <span class="eyebrow">KLASGROEP BEHEREN</span>
-                                <h2 id="classGroupHeading">Nieuwe klasgroep</h2>
-                                <p class="muted">Combineer meerdere klassen in een vaste volgorde.</p>
-                            </div>
-                            <div class="editor-header-actions">
-                                <button type="button" id="deleteClassGroup" class="danger-button hidden">Groep verwijderen</button>
-                            </div>
-                        </div>
-
-                        <div class="form-grid" style="margin-top: 22px;">
-                            <div class="field full">
-                                <label for="classGroupNameInput">Naam van de klasgroep</label>
-                                <input type="text" id="classGroupNameInput" placeholder="Bijv. 4HW + 4EW (Groep A)">
-                            </div>
-                        </div>
-
-                        <div class="group-builder-grid">
-                            <div>
-                                <label>1. Beschikbare klassen (klik om toe te voegen)</label>
-                                <div id="availableClassesForGroup" class="group-selection-box"></div>
-                            </div>
-                            <div>
-                                <label>2. Geselecteerde klassen & volgorde</label>
-                                <div id="selectedClassesForGroup" class="group-selection-box"></div>
-                            </div>
-                        </div>
-
-                        <div class="editor-footer">
-                            <button type="button" id="saveClassGroup" class="primary-button">Klasgroep opslaan</button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- BULK EXPORT -->
-        <section id="bulkExport" class="page">
-            <div class="card" style="max-width: 700px; margin: 0 auto; padding: 32px;">
-                <div class="card-header">
-                    <span class="eyebrow">GEAVANCEERD</span>
-                    <h2>In één klik PDF's exporteren</h2>
-                    <p class="muted">Selecteer de criteria en kies of je alles in één verzamelbestand, per klas of individueel wilt downloaden.</p>
-                </div>
-
-                <div style="display: flex; flex-direction: column; gap: 18px;">
-                    <div>
-                        <label for="bulkExportAssignment">Selecteer opdracht</label>
-                        <select id="bulkExportAssignment">
-                            <option value="">Kies een opdracht...</option>
-                        </select>
-                    </div>
-
-                    <div>
-                        <label for="bulkExportCategory">Categorie filter (optioneel)</label>
-                        <select id="bulkExportCategory">
-                            <option value="">Alle categorieën</option>
-                        </select>
-                    </div>
-
-                    <div>
-                        <label for="bulkExportSourceType">Bron selecteren</label>
-                        <select id="bulkExportSourceType">
-                            <option value="classes">Klassen selecteren</option>
-                            <option value="group">Klasgroep selecteren</option>
-                        </select>
-                    </div>
-
-                    <div id="bulkExportClassesWrapper">
-                        <div class="bulk-selection-header">
-                            <label style="margin: 0;">Selecteer klassen</label>
-                            <div class="bulk-quick-actions">
-                                <button type="button" id="bulkSelectAllClasses" class="bulk-link-btn">Alles</button>
-                                <span>·</span>
-                                <button type="button" id="bulkDeselectAllClasses" class="bulk-link-btn">Geen</button>
-                            </div>
-                        </div>
-                        <div id="bulkExportClassesList" class="bulk-classes-container"></div>
-                    </div>
-
-                    <div id="bulkExportGroupWrapper" class="hidden">
-                        <label for="bulkExportGroup">Selecteer klasgroep</label>
-                        <select id="bulkExportGroup">
-                            <option value="">Kies een klasgroep...</option>
-                        </select>
-                    </div>
-
-                    <div>
-                        <label for="bulkExportMode">Export formaat</label>
-                        <select id="bulkExportMode">
-                            <option value="single">Eén verzamelbestand (alle leerlingen in 1 multi-page PDF)</option>
-                            <option value="multiple">Individuele bestanden per leerling (apart gedownload)</option>
-                            <option value="class_files">Per klas een verzamelbestand (elke geselecteerde klas apart in 1 PDF)</option>
-                        </select>
-                    </div>
-
-                    <div style="display: flex; justify-content: flex-end; margin-top: 10px;">
-                        <button type="button" id="bulkExportBtn" class="primary-button">Start Bulk Export</button>
-                    </div>
-                </div>
-            </div>
-        </section>
-    </main>
-
-    <!-- BULK IMPORT LEERLINGEN MODAL -->
-    <div id="bulkImportModal" class="modal hidden">
-        <div class="modal-backdrop" id="bulkImportBackdrop"></div>
-        <div class="modal-window">
-            <div class="modal-header">
-                <h2>Leerlingen in bulk importeren</h2>
-                <button type="button" id="closeBulkImport" class="modal-close">×</button>
-            </div>
-            <div id="modalBody">
-                <p class="muted" style="margin-top: 0; font-size: 12px; line-height: 1.5;">
-                    Plak hieronder een lijst met namen (één naam per regel), bijvoorbeeld rechtstreeks uit Smartschool of Excel. Lege regels en dubbele namen in deze klas worden automatisch overgeslagen.
-                </p>
-                <label for="bulkImportTextarea">Namenlijst (één leerling per regel)</label>
-                <textarea id="bulkImportTextarea" placeholder="Jan Janssens&#10;Marie Peeters&#10;Lucas De Vries"></textarea>
-                <div id="bulkImportPreviewCount" class="muted" style="font-size: 11px; margin-top: 8px; font-weight: 700;">
-                    0 nieuwe leerlingen gedetecteerd
-                </div>
-                <div class="modal-actions">
-                    <button type="button" id="cancelBulkImport" class="secondary-button">Annuleren</button>
-                    <button type="button" id="confirmBulkImport" class="primary-button">Leerlingen toevoegen</button>
-                </div>
-            </div>
+    <!-- GOOGLE LOGIN SCHERM -->
+    <div id="authGate" class="auth-gate">
+        <div class="card auth-card">
+            <div class="brand-mark auth-brand-mark">E</div>
+            <span class="eyebrow">TOEGANGSBEVEILIGING</span>
+            <h1>Evaluatietool</h1>
+            <p class="muted">Meld aan met je Google-account om de evaluaties, klassen en opdrachten te openen.</p>
+            <button type="button" id="googleLoginBtn" class="primary-button google-login-btn">
+                Inloggen met Google
+            </button>
+            <p id="authErrorMsg" class="auth-error hidden"></p>
         </div>
     </div>
 
-    <!-- LEERLING DETAIL MODAL -->
-    <div id="studentDetail" class="card hidden student-detail" style="position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(600px, calc(100vw - 30px)); max-height: 90vh; overflow-y: auto; z-index: 1000;">
-        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 15px; margin-bottom: 18px;">
-            <h2 id="studentDetailName">Leerling Details</h2>
-            <button type="button" id="closeStudentDetail" class="secondary-button" style="padding: 5px 10px;">✕</button>
-        </div>
+    <!-- APPLICATIE (PAS ZICHTBAAR NA AANMELDEN) -->
+    <div id="appShell" class="hidden">
 
-        <div class="student-name-edit">
-            <label for="studentNameEdit">Naam van leerling</label>
-            <div class="student-inline-row">
-                <input type="text" id="studentNameEdit" placeholder="Voornaam Achternaam">
-                <button type="button" id="saveStudentName" class="primary-button">Naam opslaan</button>
+        <!-- TOPBAR -->
+        <header class="topbar">
+            <div class="brand">
+                <div class="brand-mark">E</div>
+                <div>
+                    <div class="brand-title">EVALUATIETOOL</div>
+                    <div class="brand-subtitle">Secundair Onderwijs</div>
+                </div>
+            </div>
+
+            <nav class="main-nav">
+                <button class="nav-button active" data-page="evaluations">Evaluaties</button>
+                <button class="nav-button" data-page="assignments">Opdrachten</button>
+                <button class="nav-button" data-page="classes">Klassen</button>
+                <button class="nav-button" data-page="bulkExport">Bulk Export</button>
+            </nav>
+
+            <div class="topbar-right">
+                <div class="connection-status">
+                    <span id="connectionDot"></span>
+                    <span id="connectionText">Verbinden...</span>
+                </div>
+                <span id="authUserLabel" class="auth-user-pill hidden"></span>
+                <button type="button" id="googleLogoutBtn" class="secondary-button auth-logout-btn hidden">Uitloggen</button>
+            </div>
+        </header>
+
+        <main>
+            <!-- EVALUATIES -->
+            <section id="evaluations" class="page active-page">
+                <div class="evaluation-layout">
+                    <div class="card selection-panel">
+                        <label for="evaluationAssignment">Opdracht</label>
+                        <select id="evaluationAssignment">
+                            <option value="">Kies een opdracht...</option>
+                        </select>
+
+                        <label for="evaluationClass">Klas of klasgroep</label>
+                        <select id="evaluationClass">
+                            <option value="">Kies een klas...</option>
+                        </select>
+
+                        <!-- Visuele voortgangspercentage per klas/klasgroep -->
+                        <div id="classProgressContainer" class="class-progress-box hidden">
+                            <div class="class-progress-info">
+                                <span id="classProgressLabel">Voortgang</span>
+                                <span id="classProgressText">0 / 0</span>
+                            </div>
+                            <div class="class-progress-bar-bg">
+                                <div id="classProgressBarFill" class="class-progress-bar-fill"></div>
+                            </div>
+                        </div>
+
+                        <div class="student-filter-row">
+                            <input type="text" id="studentSearch" placeholder="Zoek leerling...">
+                            <button type="button" id="filterUnevaluated" class="filter-button">Nog niet</button>
+                        </div>
+
+                        <div id="studentList" class="student-list">
+                            <div class="empty-state small">Kies een klas of zoek op naam.</div>
+                        </div>
+                    </div>
+
+                    <div class="card evaluation-main">
+                        <div class="evaluation-top">
+                            <div class="selected-student-header-group">
+                                <div class="student-nav-buttons">
+                                    <button type="button" id="prevStudentBtn" class="student-nav-btn" title="Vorige leerling" disabled>▲</button>
+                                    <button type="button" id="nextStudentBtn" class="student-nav-btn" title="Volgende leerling" disabled>▼</button>
+                                </div>
+                                <div class="selected-student">
+                                    <span class="eyebrow">LEERLING</span>
+                                    <h2 id="selectedStudentName">Geen leerling geselecteerd</h2>
+                                    <p id="evaluationMeta" class="muted">Kies een opdracht, klas en leerling.</p>
+                                </div>
+                            </div>
+                            <div class="evaluation-actions">
+                                <span id="unsavedIndicator" class="unsaved-badge hidden">Niet opgeslagen</span>
+                                <div class="timer-container">
+                                    <div class="timer-display-box">
+                                        <div class="timer-label">TIMER</div>
+                                        <div id="timerDisplay">00:00</div>
+                                    </div>
+                                    <div class="timer-controls">
+                                        <button type="button" id="timerToggle" class="timer-btn" title="Start / Pauze">▶</button>
+                                        <button type="button" id="timerReset" class="timer-btn" title="Reset">⟳</button>
+                                    </div>
+                                </div>
+                                <div class="score-box">
+                                    <div class="timer-label">TOTAALSCORE</div>
+                                    <div id="totalScore">—</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="history-section">
+                            <button type="button" id="toggleHistory" class="history-toggle">
+                                <span>Vorige evaluaties in deze categorie</span>
+                                <span>▼</span>
+                            </button>
+                            <div id="evaluationHistory" class="history-content hidden">
+                                <div class="empty-state small">Selecteer een leerling.</div>
+                            </div>
+                        </div>
+
+                        <div id="evaluationFormContainer">
+                            <div class="empty-state">
+                                <div class="empty-icon">✓</div>
+                                <h3>Start een evaluatie</h3>
+                                <p>Kies links een opdracht, klas en leerling om te beginnen met evalueren.</p>
+                            </div>
+                        </div>
+
+                        <div class="bottom-actions">
+                            <button type="button" id="retakeButton" class="secondary-button">Nieuwe herkansing</button>
+                            <button type="button" id="saveEvaluation" class="secondary-button">Evaluatie opslaan</button>
+                            <button type="button" id="saveAndNextEvaluation" class="primary-button">Opslaan en volgende leerling</button>
+                            <button type="button" id="exportStudent" class="secondary-button">Exporteer PDF</button>
+                            <button type="button" id="exportClass" class="secondary-button">Klas PDF</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- OPDRACHTEN -->
+            <section id="assignments" class="page">
+                <div class="assignment-layout">
+                    <div class="card assignment-list">
+                        <button type="button" id="newAssignment" class="primary-button" style="width: 100%; margin-bottom: 15px;">+ Nieuwe opdracht</button>
+                        <div id="assignmentList"></div>
+                    </div>
+
+                    <div class="card assignment-editor">
+                        <div id="assignmentEditorEmpty" class="empty-state">
+                            <h3>Geen opdracht geselecteerd</h3>
+                            <p>Kies links een opdracht om te bewerken of maak een nieuwe aan.</p>
+                        </div>
+
+                        <div id="assignmentEditor" class="hidden">
+                            <div class="editor-header">
+                                <div>
+                                    <span class="eyebrow">OPDRACHT BEWERKEN</span>
+                                    <h2>Eigenschappen</h2>
+                                </div>
+                            </div>
+
+                            <div class="form-grid">
+                                <div class="field full">
+                                    <label for="assignmentTitle">Titel van de opdracht</label>
+                                    <input type="text" id="assignmentTitle" placeholder="Bijv. Mondelinge presentatie">
+                                </div>
+                                <div class="field full">
+                                    <label for="assignmentCategory">Categorie (bijv. Schrijven, Spreken)</label>
+                                    <input type="text" id="assignmentCategory" placeholder="Categorie...">
+                                </div>
+                            </div>
+
+                            <div class="builder-section">
+                                <div class="builder-heading">
+                                    <div>
+                                        <h3>Snelcommentaren</h3>
+                                        <p class="builder-description">Voeg standaardfeedbackknoppen toe voor snelle invoer.</p>
+                                    </div>
+                                    <button type="button" id="addComment" class="secondary-button">+ Commentaar</button>
+                                </div>
+                                <div id="commentsBuilder"></div>
+                            </div>
+
+                            <div class="builder-section">
+                                <div class="builder-heading">
+                                    <div>
+                                        <h3>Beoordelingscriteria</h3>
+                                        <p class="builder-description">Stel de parameters, bijbehorende niveaus en scorekleuren in.</p>
+                                    </div>
+                                    <button type="button" id="addParameter" class="secondary-button">+ Criterium</button>
+                                </div>
+                                <div id="parametersBuilder"></div>
+                            </div>
+
+                            <div class="editor-footer">
+                                <div style="display: flex; gap: 8px;">
+                                    <button type="button" id="deleteAssignment" class="danger-button">Verwijderen</button>
+                                    <button type="button" id="duplicateAssignment" class="secondary-button">Dupliceren</button>
+                                    <button type="button" id="saveAssignment" class="primary-button">Opdracht opslaan</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- KLASSEN & KLASGROEPEN -->
+            <section id="classes" class="page">
+                <div class="students-layout">
+                    <div class="card class-list">
+                        <button type="button" id="newClass" class="primary-button" style="width: 100%; margin-bottom: 12px;">+ Nieuwe klas</button>
+                        <div id="classList"></div>
+
+                        <div class="sidebar-divider"></div>
+
+                        <div class="section-label" style="margin-bottom: 10px;">KLASGROEPEN</div>
+                        <button type="button" id="newClassGroup" class="secondary-button" style="width: 100%; margin-bottom: 12px;">+ Nieuwe klasgroep</button>
+                        <div id="classGroupList"></div>
+                    </div>
+
+                    <div class="card class-editor">
+                        <div id="classEmpty" class="empty-state">
+                            <h3>Geen klas of klasgroep geselecteerd</h3>
+                            <p>Kies links een klas om leerlingen te beheren of maak een klasgroep aan.</p>
+                        </div>
+
+                        <!-- BEHEER LOSSE KLAS -->
+                        <div id="classContent" class="hidden">
+                            <div class="editor-header">
+                                <div>
+                                    <span class="eyebrow">KLASOVERZICHT</span>
+                                    <h2 id="classTitle">Klasnaam</h2>
+                                    <p><span id="classStudentCount">0</span> leerlingen ingeschreven</p>
+                                </div>
+                                <div class="editor-header-actions">
+                                    <button type="button" id="editClass" class="secondary-button">Klas bewerken</button>
+                                    <button type="button" id="deleteClass" class="danger-button">Klas verwijderen</button>
+                                </div>
+                            </div>
+
+                            <div class="form-grid" style="margin-top: 20px;">
+                                <div class="field full">
+                                    <label for="classCategoryInput">Klas Categorie (bijv. 3de jaar, 4de jaar)</label>
+                                    <input type="text" id="classCategoryInput" placeholder="Bijv. 3de jaar...">
+                                </div>
+                            </div>
+
+                            <div class="student-add">
+                                <input type="text" id="newStudentName" placeholder="Volledige naam leerling...">
+                                <button type="button" id="addStudent" class="primary-button">Toevoegen</button>
+                                <button type="button" id="openBulkImport" class="secondary-button">Bulk importeren</button>
+                            </div>
+
+                            <div class="class-tabs">
+                                <button type="button" class="class-tab active" data-tab-target="tabStudents">Leerlingen</button>
+                                <button type="button" class="class-tab" data-tab-target="tabScores">Puntenoverzicht</button>
+                            </div>
+
+                            <div id="tabStudents" class="class-tab-content">
+                                <div id="studentsTable"></div>
+                            </div>
+
+                            <div id="tabScores" class="class-tab-content hidden">
+                                <div style="display: flex; justify-content: flex-end; margin-bottom: 12px;">
+                                    <button type="button" id="exportClassCsvBtn" class="secondary-button" style="font-size: 11px;">
+                                        📊 Exporteer naar Excel (.csv)
+                                    </button>
+                                </div>
+                                <div id="classScoresContainer"></div>
+                            </div>
+                        </div>
+
+                        <!-- BEHEER KLASGROEP -->
+                        <div id="classGroupContent" class="hidden">
+                            <div class="editor-header">
+                                <div>
+                                    <span class="eyebrow">KLASGROEP BEHEREN</span>
+                                    <h2 id="classGroupHeading">Nieuwe klasgroep</h2>
+                                    <p class="muted">Combineer meerdere klassen in een vaste volgorde.</p>
+                                </div>
+                                <div class="editor-header-actions">
+                                    <button type="button" id="deleteClassGroup" class="danger-button hidden">Groep verwijderen</button>
+                                </div>
+                            </div>
+
+                            <div class="form-grid" style="margin-top: 22px;">
+                                <div class="field full">
+                                    <label for="classGroupNameInput">Naam van de klasgroep</label>
+                                    <input type="text" id="classGroupNameInput" placeholder="Bijv. 4HW + 4EW (Groep A)">
+                                </div>
+                            </div>
+
+                            <div class="group-builder-grid">
+                                <div>
+                                    <label>1. Beschikbare klassen (klik om toe te voegen)</label>
+                                    <div id="availableClassesForGroup" class="group-selection-box"></div>
+                                </div>
+                                <div>
+                                    <label>2. Geselecteerde klassen & volgorde</label>
+                                    <div id="selectedClassesForGroup" class="group-selection-box"></div>
+                                </div>
+                            </div>
+
+                            <div class="editor-footer">
+                                <button type="button" id="saveClassGroup" class="primary-button">Klasgroep opslaan</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- BULK EXPORT -->
+            <section id="bulkExport" class="page">
+                <div class="card" style="max-width: 700px; margin: 0 auto; padding: 32px;">
+                    <div class="card-header">
+                        <span class="eyebrow">GEAVANCEERD</span>
+                        <h2>In één klik PDF's exporteren</h2>
+                        <p class="muted">Selecteer de criteria en kies of je alles in één verzamelbestand, per klas of individueel wilt downloaden.</p>
+                    </div>
+
+                    <div style="display: flex; flex-direction: column; gap: 18px;">
+                        <div>
+                            <label for="bulkExportAssignment">Selecteer opdracht</label>
+                            <select id="bulkExportAssignment">
+                                <option value="">Kies een opdracht...</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label for="bulkExportCategory">Categorie filter (optioneel)</label>
+                            <select id="bulkExportCategory">
+                                <option value="">Alle categorieën</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label for="bulkExportSourceType">Bron selecteren</label>
+                            <select id="bulkExportSourceType">
+                                <option value="classes">Klassen selecteren</option>
+                                <option value="group">Klasgroep selecteren</option>
+                            </select>
+                        </div>
+
+                        <div id="bulkExportClassesWrapper">
+                            <div class="bulk-selection-header">
+                                <label style="margin: 0;">Selecteer klassen</label>
+                                <div class="bulk-quick-actions">
+                                    <button type="button" id="bulkSelectAllClasses" class="bulk-link-btn">Alles</button>
+                                    <span>·</span>
+                                    <button type="button" id="bulkDeselectAllClasses" class="bulk-link-btn">Geen</button>
+                                </div>
+                            </div>
+                            <div id="bulkExportClassesList" class="bulk-classes-container"></div>
+                        </div>
+
+                        <div id="bulkExportGroupWrapper" class="hidden">
+                            <label for="bulkExportGroup">Selecteer klasgroep</label>
+                            <select id="bulkExportGroup">
+                                <option value="">Kies een klasgroep...</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label for="bulkExportMode">Export formaat</label>
+                            <select id="bulkExportMode">
+                                <option value="single">Eén verzamelbestand (alle leerlingen in 1 multi-page PDF)</option>
+                                <option value="multiple">Individuele bestanden per leerling (apart gedownload)</option>
+                                <option value="class_files">Per klas een verzamelbestand (elke geselecteerde klas apart in 1 PDF)</option>
+                            </select>
+                        </div>
+
+                        <div style="display: flex; justify-content: flex-end; margin-top: 10px;">
+                            <button type="button" id="bulkExportBtn" class="primary-button">Start Bulk Export</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- BULK IMPORT LEERLINGEN MODAL -->
+        <div id="bulkImportModal" class="modal hidden">
+            <div class="modal-backdrop" id="bulkImportBackdrop"></div>
+            <div class="modal-window">
+                <div class="modal-header">
+                    <h2>Leerlingen in bulk importeren</h2>
+                    <button type="button" id="closeBulkImport" class="modal-close">×</button>
+                </div>
+                <div id="modalBody">
+                    <p class="muted" style="margin-top: 0; font-size: 12px; line-height: 1.5;">
+                        Plak hieronder een lijst met namen (één naam per regel), bijvoorbeeld rechtstreeks uit Smartschool of Excel. Lege regels en dubbele namen in deze klas worden automatisch overgeslagen.
+                    </p>
+                    <label for="bulkImportTextarea">Namenlijst (één leerling per regel)</label>
+                    <textarea id="bulkImportTextarea" placeholder="Jan Janssens&#10;Marie Peeters&#10;Lucas De Vries"></textarea>
+                    <div id="bulkImportPreviewCount" class="muted" style="font-size: 11px; margin-top: 8px; font-weight: 700;">
+                        0 nieuwe leerlingen gedetecteerd
+                    </div>
+                    <div class="modal-actions">
+                        <button type="button" id="cancelBulkImport" class="secondary-button">Annuleren</button>
+                        <button type="button" id="confirmBulkImport" class="primary-button">Leerlingen toevoegen</button>
+                    </div>
+                </div>
             </div>
         </div>
 
-        <div class="student-class-change">
-            <label for="studentClassChange">Verplaats naar andere klas</label>
-            <div class="student-inline-row">
-                <select id="studentClassChange"></select>
-                <button type="button" id="saveStudentClass" class="secondary-button">Klas opslaan</button>
+        <!-- LEERLING DETAIL MODAL -->
+        <div id="studentDetail" class="card hidden student-detail" style="position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(600px, calc(100vw - 30px)); max-height: 90vh; overflow-y: auto; z-index: 1000;">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 15px; margin-bottom: 18px;">
+                <h2 id="studentDetailName">Leerling Details</h2>
+                <button type="button" id="closeStudentDetail" class="secondary-button" style="padding: 5px 10px;">✕</button>
             </div>
+
+            <div class="student-name-edit">
+                <label for="studentNameEdit">Naam van leerling</label>
+                <div class="student-inline-row">
+                    <input type="text" id="studentNameEdit" placeholder="Voornaam Achternaam">
+                    <button type="button" id="saveStudentName" class="primary-button">Naam opslaan</button>
+                </div>
+            </div>
+
+            <div class="student-class-change">
+                <label for="studentClassChange">Verplaats naar andere klas</label>
+                <div class="student-inline-row">
+                    <select id="studentClassChange"></select>
+                    <button type="button" id="saveStudentClass" class="secondary-button">Klas opslaan</button>
+                </div>
+            </div>
+
+            <h3>Evaluatiegeschiedenis</h3>
+            <div id="studentEvaluationHistory" style="margin-top: 12px;"></div>
         </div>
 
-        <h3>Evaluatiegeschiedenis</h3>
-        <div id="studentEvaluationHistory" style="margin-top: 12px;"></div>
     </div>
 
     <!-- TOAST NOTIFICATIE -->
